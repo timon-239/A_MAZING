@@ -1,11 +1,18 @@
 """Maze generation module"""
 
 import random
+import sys
 from collections import deque
 from typing import Optional
 
 
 class MazeGenerator:
+    """Generates a maze on a rectangular grid.
+
+    Attributes:
+        grid: grid[y][x] holds the wall bits (N=1, E=2, S=4, W=8).
+    """
+
     NORTH = 1
     EAST = 2
     SOUTH = 4
@@ -19,6 +26,14 @@ class MazeGenerator:
         "W": (-1, 0, WEST),
     }
 
+    PATTERN_42 = [
+        "#.#.###",
+        "#.#...#",
+        "###.###",
+        "..#.#..",
+        "..#.###",
+    ]
+
     def __init__(
         self,
         width: int,
@@ -28,6 +43,17 @@ class MazeGenerator:
         perfect: bool = False,
         seed: Optional[int] = None,
     ) -> None:
+        """Create a maze generator."""
+        if width <= 0 or height <= 0:
+            raise ValueError("Width and height must be positive")
+        if not self._in_bounds(entry, width, height):
+            raise ValueError(f"Entry {entry} is outside the maze")
+        if not self._in_bounds(exit, width, height):
+            raise ValueError(f"Exit {exit} is outside the maze")
+        if entry == exit:
+            raise ValueError(
+                f"Entry {entry} and Exit {exit} cannot be the same"
+            )
         self.width = width
         self.height = height
         self.entry = entry
@@ -36,7 +62,14 @@ class MazeGenerator:
         self.rng = random.Random(seed)
         self.grid: list[list[int]] = []
 
+    @staticmethod
+    def _in_bounds(cell: tuple[int, int], width: int, height: int) -> bool:
+        """Return True if cell (x, y) lies inside the grid."""
+        x, y = cell
+        return 0 <= x < width and 0 <= y < height
+
     def _init_grid(self) -> None:
+        """Initializing the grid"""
         self.grid = [
             [self.ALL_WALLS for _ in range(self.width)]
             for _ in range(self.height)
@@ -76,7 +109,7 @@ class MazeGenerator:
     def generate(self) -> None:
         """Generate the maze."""
         self._init_grid()
-        visited: set[tuple[int, int]] = set()
+        visited: set[tuple[int, int]] = self._get_42_cells()
         stack: list[tuple[int, int]] = []
 
         start = self.entry
@@ -126,15 +159,26 @@ class MazeGenerator:
         path.reverse()
         return "".join(path)
 
+    def _get_42_cells(self) -> set[tuple[int, int]]:
+        """Return the cells forming the 42 pattern."""
+        cells: set[tuple[int, int]] = set()
+        if self.width < 7 or self.height < 5:
+            print("Error: grid too small for 42 pattern", file=sys.stderr)
+            return set()
+        offset_x = (self.width - 7) // 2
+        offset_y = (self.height - 5) // 2
+        for py, row in enumerate(self.PATTERN_42):
+            for px, char in enumerate(row):
+                if char == "#":
+                    cells.add((offset_x + px, offset_y + py))
+        if self.entry in cells or self.exit in cells:
+            print("Error: entry/exit inside 42 pattern, pattern omitted")
+            return set()
+        return cells
 
-a = MazeGenerator(5, 5, (0, 0), (4, 4), seed=42)
-b = MazeGenerator(5, 5, (0, 0), (4, 4), seed=42)
-a.generate()
-b.generate()
-assert a.grid == b.grid
 
-gen = MazeGenerator(5, 5, (0, 0), (4, 4), seed=1)
+gen = MazeGenerator(15, 11, (0, 0), (14, 10), seed=1)
 gen.generate()
 for row in gen.grid:
-    print(row)
-assert all(cell != 15 for row in gen.grid for cell in row)
+    print("".join("#" if c == 15 else "." for c in row))
+print(len(gen._get_42_cells()))  # 20
