@@ -176,6 +176,13 @@ class MazeGenerator:
             return set()
         return cells
 
+    def _is_dead_end(self, x: int, y: int) -> bool:
+        """Return True if the cell has exactly one opening."""
+        walls: int = bin(self.grid[y][x]).count("1")
+        if walls == 3:
+            return True
+        return False
+
 
 gen = MazeGenerator(15, 11, (0, 0), (14, 10), seed=1)
 gen.generate()
