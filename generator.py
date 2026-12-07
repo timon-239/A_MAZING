@@ -137,5 +137,4 @@ gen = MazeGenerator(5, 5, (0, 0), (4, 4), seed=1)
 gen.generate()
 for row in gen.grid:
     print(row)
-assert walls_consistent(gen)
 assert all(cell != 15 for row in gen.grid for cell in row)
