@@ -1,6 +1,7 @@
 """Maze generation module"""
 
 import random
+from collections import deque
 from typing import Optional
 
 
@@ -11,12 +12,19 @@ class MazeGenerator:
     WEST = 8
     ALL_WALLS = NORTH | EAST | SOUTH | WEST
 
+    DIRECTIONS: dict[str, tuple[int, int, int]] = {
+        "N": (0, -1, NORTH),
+        "E": (1, 0, EAST),
+        "S": (0, 1, SOUTH),
+        "W": (-1, 0, WEST),
+    }
+
     def __init__(
         self,
         width: int,
         height: int,
-        entry: tuple[x, y],
-        exit: tuple[x, y],
+        entry: tuple[int, int],
+        exit: tuple[int, int],
         perfect: bool = False,
         seed: Optional[int] = None,
     ) -> None:
@@ -57,27 +65,77 @@ class MazeGenerator:
             self.grid[ay][ax] &= ~self.WEST
             self.grid[by][bx] &= ~self.EAST
         elif dx == 0 and dy == 1:
-            self.grid[ay][ax] &= ~self.NORTH
-            self.grid[by][bx] &= ~self.SOUTH
-        elif dx == 0 and dy == -1:
             self.grid[ay][ax] &= ~self.SOUTH
             self.grid[by][bx] &= ~self.NORTH
+        elif dx == 0 and dy == -1:
+            self.grid[ay][ax] &= ~self.NORTH
+            self.grid[by][bx] &= ~self.SOUTH
         else:
             raise ValueError("Cells are not adjacent")
 
     def generate(self) -> None:
         """Generate the maze."""
         self._init_grid()
+        visited: set[tuple[int, int]] = set()
+        stack: list[tuple[int, int]] = []
+
+        start = self.entry
+        visited.add(start)
+        stack.append(start)
+
+        while stack:
+            x, y = stack[-1]
+            unvisited = [n for n in self._neighbors(x, y) if n not in visited]
+            if unvisited:
+                nxt = self.rng.choice(unvisited)
+                self._remove_wall((x, y), nxt)
+                visited.add(nxt)
+                stack.append(nxt)
+            else:
+                stack.pop()
 
     def solve(self) -> str:
         """Return shortest path entry -> exit as a string of N/E/S/W."""
-        # TODO: später
-        return ""
+        visited: set[tuple[int, int]] = {self.entry}
+        queue: deque[tuple[int, int]] = deque([self.entry])
+        came_from: dict[tuple[int, int], tuple[tuple[int, int], str]] = {}
+
+        while queue:
+            x, y = queue.popleft()
+            if (x, y) == self.exit:
+                break
+            for letter, (dx, dy, bit) in self.DIRECTIONS.items():
+                if self.grid[y][x] & bit:  # Wand da -> nicht durchgehen
+                    continue
+                nxt = (x + dx, y + dy)
+                if nxt in visited:
+                    continue
+                visited.add(nxt)
+                came_from[nxt] = ((x, y), letter)
+                queue.append(nxt)
+
+        if self.exit not in came_from:
+            return ""
+
+        path: list[str] = []
+        cell = self.exit
+        while cell != self.entry:
+            prev, letter = came_from[cell]
+            path.append(letter)
+            cell = prev
+        path.reverse()
+        return "".join(path)
 
 
-gen = MazeGenerator(3, 3, (0, 0), (2, 2), seed=1)
-gen._init_grid()
-gen._remove_wall((1, 1), (2, 1))  # b liegt östlich von a
+a = MazeGenerator(5, 5, (0, 0), (4, 4), seed=42)
+b = MazeGenerator(5, 5, (0, 0), (4, 4), seed=42)
+a.generate()
+b.generate()
+assert a.grid == b.grid
 
-print(gen.grid[1][1])  # erwartet: 13  (15 - 2, Ost fehlt)
-print(gen.grid[1][2])  # erwartet: 7   (15 - 8, West fehlt)
+gen = MazeGenerator(5, 5, (0, 0), (4, 4), seed=1)
+gen.generate()
+for row in gen.grid:
+    print(row)
+assert walls_consistent(gen)
+assert all(cell != 15 for row in gen.grid for cell in row)
